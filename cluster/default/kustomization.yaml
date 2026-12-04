@@ -10,3 +10,4 @@ resources:
   - ../../apps/homepage/
   - ../../apps/waha/
   - ../../apps/hermes-agent/
+  - ../../apps/beeper/

@@ -17,3 +17,4 @@ resources:
   - waha.yaml
   - restate.yaml
   - hermes-agent.yaml
+  - beeper.yaml
