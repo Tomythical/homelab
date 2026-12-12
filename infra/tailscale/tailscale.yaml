@@ -21,7 +21,7 @@ spec:
         - "tag:k8s-operator"
       image:
         repository: tailscale/k8s-operator
-        tag: "v1.106.4"
+        tag: "v1.106.5"
       logging: "debug" # info, debug, dev
     apiServerProxyConfig:
       allowImpersonation: "true"
