@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beeper
+  labels:
+    app.kubernetes.io/name: beeper
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # The server owns a single device session and local database.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: beeper
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: beeper
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/arch: "amd64"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: install-beeper
+          image: "buildpack-deps:bookworm-curl@sha256:d1f028369772013fe9aa1634329843d4ad1a6f22ab0b265f752cea293bbaedae"
+          command: ["/bin/sh", "/config/install.sh", "/opt/beeper"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+              ephemeral-storage: "1Gi"
+            limits:
+              cpu: "1"
+              memory: "256Mi"
+              ephemeral-storage: "2Gi"
+          volumeMounts:
+            - name: install
+              mountPath: /config
+              readOnly: true
+            - name: runtime
+              mountPath: /opt/beeper
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: beeper
+          image: "node:22-bookworm-slim@sha256:d20a7b8b4184bf74fe77499b5460a3d69e582bc733d50287e40c3fe791764851"
+          command: ["/opt/beeper/beeper-server"]
+          args:
+            - "--host=127.0.0.1"
+            - "--port=23373"
+            - "--data-dir=/data/server"
+          env:
+            - name: HOME
+              value: "/data"
+            - name: XDG_CACHE_HOME
+              value: "/tmp"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+              ephemeral-storage: "1Gi"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+              ephemeral-storage: "2Gi"
+          startupProbe:
+            exec: &api-probe
+              command:
+                - "node"
+                - "-e"
+                - >-
+                  fetch("http://127.0.0.1:23373/v1/app/setup")
+                    .then(response => process.exit(response.ok ? 0 : 1))
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          readinessProbe:
+            exec: *api-probe
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec: *api-probe
+            periodSeconds: 30
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: runtime
+              mountPath: /opt/beeper
+              readOnly: true
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: install
+          configMap:
+            name: beeper-install
+        - name: runtime
+          emptyDir:
+            sizeLimit: "1Gi"
+        - name: data
+          persistentVolumeClaim:
+            claimName: beeper-data-pvc
+        - name: tmp
+          emptyDir:
+            sizeLimit: "1Gi"
