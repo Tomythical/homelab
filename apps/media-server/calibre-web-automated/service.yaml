@@ -12,3 +12,20 @@ spec:
       protocol: TCP
   selector:
     app: calibre-web-automated
+---
+# LAN access for the Kindle/KOReader, which cannot run Tailscale.
+# Reachable at http://192.168.0.10:30883 (OPDS: /opds). LAN only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: calibre-lan
+spec:
+  type: NodePort
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http
+      nodePort: 30883
+      protocol: TCP
+  selector:
+    app: calibre-web-automated
