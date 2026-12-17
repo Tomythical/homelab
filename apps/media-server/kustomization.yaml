@@ -16,3 +16,5 @@ resources:
   - streamystats/
   - suggestarr/
   - wizarr/
+  - calibre-web-automated/
+  - shelfmark/
