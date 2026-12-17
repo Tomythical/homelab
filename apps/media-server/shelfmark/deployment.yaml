@@ -79,9 +79,11 @@ spec:
             - name: books
               mountPath: /books
               subPath: books/ingest
+            # SABnzbd mounts the shared PVC at /data and reports finished
+            # paths under /data/sabnzbd/complete, so Shelfmark must see
+            # the same path to import completed downloads.
             - name: downloads
-              mountPath: /downloads
-              subPath: downloads
+              mountPath: /data
       volumes:
         - name: config
           persistentVolumeClaim:
