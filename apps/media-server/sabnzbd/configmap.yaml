@@ -21,7 +21,10 @@ data:
       }
       set_ini verify_xff_header 1
       set_ini xff_trusted_hosts "10.244.0.0/16"
-      set_ini host_whitelist "media.local, sabnzbd.ratfish-company.ts.net"
+      set_ini host_whitelist "media.local, sabnzbd, sabnzbd.media-server, sabnzbd.media-server.svc.cluster.local, sabnzbd.ratfish-company.ts.net"
+      # Tailnet clients (100.64.0.0/10) count as local, so inet_exposure
+      # can stay 0. local_ranges replaces the defaults, hence the rest.
+      set_ini local_ranges "100.64.0.0/10, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
       echo "### Patched X-Forwarded-For / host whitelist settings ###"
     fi
   sabnzbd.ini: |
@@ -196,7 +199,8 @@ data:
     nomedia_marker = ""
     ipv6_servers = 1
     url_base = /sabnzbd
-    host_whitelist = media.local, sabnzbd.ratfish-company.ts.net
+    host_whitelist = media.local, sabnzbd, sabnzbd.media-server, sabnzbd.media-server.svc.cluster.local, sabnzbd.ratfish-company.ts.net
+    local_ranges = 100.64.0.0/10, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
     verify_xff_header = 1
     xff_trusted_hosts = 10.244.0.0/16
     local_ranges = ,
