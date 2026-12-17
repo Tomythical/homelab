@@ -8,6 +8,22 @@ data:
       cp -n /init-sabnzbd/sabnzbd.ini /sabnzbd-config/sabnzbd.ini
       echo "### No configuration found, intialized with default settings ###"
     fi
+    # Tailscale ingress sends X-Forwarded-For; SABnzbd refuses those
+    # requests (403) unless the header is verified and the proxy trusted.
+    ini=/sabnzbd-config/sabnzbd.ini
+    if [ -f "$ini" ]; then
+      set_ini() {
+        if grep -q "^$1 = " "$ini"; then
+          sed -i "s|^$1 = .*|$1 = $2|" "$ini"
+        else
+          sed -i "/^\[misc\]/a $1 = $2" "$ini"
+        fi
+      }
+      set_ini verify_xff_header 1
+      set_ini xff_trusted_hosts "10.244.0.0/16"
+      set_ini host_whitelist "media.local, sabnzbd.ratfish-company.ts.net"
+      echo "### Patched X-Forwarded-For / host whitelist settings ###"
+    fi
   sabnzbd.ini: |
     __version__ = 19
     __encoding__ = utf-8
@@ -180,7 +196,9 @@ data:
     nomedia_marker = ""
     ipv6_servers = 1
     url_base = /sabnzbd
-    host_whitelist = media.local
+    host_whitelist = media.local, sabnzbd.ratfish-company.ts.net
+    verify_xff_header = 1
+    xff_trusted_hosts = 10.244.0.0/16
     local_ranges = ,
     max_url_retries = 10
     downloader_sleep_time = 10
