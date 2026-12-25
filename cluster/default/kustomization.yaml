@@ -11,3 +11,4 @@ resources:
   - ../../apps/waha/
   - ../../apps/hermes-agent/
   - ../../apps/opencode/
+  - ../../apps/cluster-diagnostics/

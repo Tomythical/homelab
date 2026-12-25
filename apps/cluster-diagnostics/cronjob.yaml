@@ -1,0 +1,56 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cluster-diagnostics
+  namespace: cluster-diagnostics
+spec:
+  schedule: "*/2 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 60
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 110
+      template:
+        spec:
+          serviceAccountName: cluster-diagnostics
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: worker
+              image: docker.io/library/python:3.13-slim
+              command: ["python", "-B", "/worker/worker.py"]
+              env:
+                - name: GITHUB_DIAGNOSTICS_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: github-diagnostics
+                      key: token
+                      optional: true
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 32Mi
+                limits:
+                  cpu: 200m
+                  memory: 96Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: worker
+                  mountPath: /worker
+                  readOnly: true
+          volumes:
+            - name: worker
+              configMap:
+                name: cluster-diagnostics-worker

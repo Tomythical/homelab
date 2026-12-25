@@ -18,3 +18,4 @@ resources:
   - restate.yaml
   - hermes-agent.yaml
   - opencode.yaml
+  - cluster-diagnostics.yaml
