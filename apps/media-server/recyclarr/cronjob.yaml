@@ -17,8 +17,7 @@ spec:
           containers:
             - name: recyclarr
               image: ghcr.io/recyclarr/recyclarr:9.2.0
-              command: ["recyclarr"]
-              args: ["sync"]
+              args: ["recyclarr", "sync"]
               env:
                 - name: RECYCLARR_CONFIG_DIR
                   value: "/config"
