@@ -3,7 +3,6 @@ kind: Kustomization
 namespace: media-server
 resources:
   - pvc.yaml
-  - secret.yaml
   - db.yaml
   - server.yaml
   - webpage.yaml
