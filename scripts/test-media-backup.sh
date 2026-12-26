@@ -11,16 +11,20 @@ export PATH="$work/bin:$PATH" FIXTURES="$work"
 cat >"$work/bin/kubectl" <<'MOCK'
 #!/usr/bin/env bash
 uid=00000000-0000-0000-0000-000000000001
+claim=${CLAIM:-pvc-jellyfin-config}
+class=local-path
+if [[ "$claim" == pvc-jellyfin-config-v12 ]]; then class=local-path-retain; fi
 case " $* " in
   *" config current-context "*) echo admin@home-cluster ;;
-  *" get pvc "*) echo "{\"metadata\":{\"uid\":\"$uid\"},\"spec\":{\"storageClassName\":\"local-path\",\"volumeName\":\"pvc-$uid\"},\"status\":{\"phase\":\"Bound\"}}" ;;
+  *" get pvc "*) echo "{\"metadata\":{\"uid\":\"$uid\",\"annotations\":{\"kustomize.toolkit.fluxcd.io/prune\":\"disabled\"}},\"spec\":{\"storageClassName\":\"$class\",\"volumeName\":\"pvc-$uid\"},\"status\":{\"phase\":\"Bound\"}}" ;;
   *" get pv "*)
-    echo "{\"spec\":{\"claimRef\":{\"namespace\":\"media-server\",\"name\":\"pvc-jellyfin-config\",\"uid\":\"$uid\"},
-      \"hostPath\":{\"path\":\"/opt/local-path-provisioner/pvc-${uid}_media-server_pvc-jellyfin-config\"},
+    echo "{\"spec\":{\"claimRef\":{\"namespace\":\"media-server\",\"name\":\"$claim\",\"uid\":\"$uid\"},
+      \"storageClassName\":\"$class\",\"persistentVolumeReclaimPolicy\":\"${RECLAIM:-Retain}\",
+      \"hostPath\":{\"path\":\"/opt/local-path-provisioner/pvc-${uid}_media-server_$claim\"},
       \"nodeAffinity\":{\"required\":{\"nodeSelectorTerms\":[{\"matchExpressions\":[{\"key\":\"kubernetes.io/hostname\",\"operator\":\"In\",\"values\":[\"test-node\"]}]}]}}},
       \"status\":{\"phase\":\"Bound\"}}" ;;
   *" get node "*) echo '{"status":{"addresses":[{"type":"InternalIP","address":"192.0.2.1"}]}}' ;;
-  *" get pods "*) if [[ ${BUSY:-} == yes ]]; then echo pvc-jellyfin-config; fi ;;
+  *" get pods "*) if [[ ${BUSY:-} == yes ]]; then echo "$claim"; fi ;;
   *) exit 2 ;;
 esac
 MOCK
@@ -41,8 +45,15 @@ if BUSY=yes "${backup[@]}" 2>"$work/failure"; then exit 1; fi
 grep -q "still references" "$work/failure"
 if INTERRUPT=yes "${backup[@]}" 2>"$work/failure"; then exit 1; fi
 [[ -z $(ls -A "$work/out") ]]
-"${backup[@]}" >/dev/null
-gpg --batch --decrypt "$work/out/"*.gpg 2>>"$work/gpg.log" | tar -xzf - -C "$work/restored"
-cmp "$work/source/example.db" "$work/restored/example.db"
-[[ $(sqlite3 -readonly "$work/restored/example.db" "PRAGMA integrity_check; SELECT id FROM sample;") == $'ok\n42' ]]
-echo "Passed: active claim rejected, failed stream discarded, encrypted SQLite fixture restored intact."
+export CLAIM=pvc-jellyfin-config-v12
+if RECLAIM=Delete bash scripts/backup-media-config.sh "$CLAIM" "$work/out" "$recipient"; then exit 1; fi
+[[ -z $(ls -A "$work/out") ]]
+unset CLAIM
+for claim in pvc-jellyfin-config pvc-jellyfin-config-v12; do
+  mkdir "$work/out/$claim" "$work/restored/$claim"
+  CLAIM=$claim bash scripts/backup-media-config.sh "$claim" "$work/out/$claim" "$recipient" >/dev/null
+  gpg --batch --decrypt "$work/out/$claim/"*.gpg 2>>"$work/gpg.log" | tar -xzf - -C "$work/restored/$claim"
+  cmp "$work/source/example.db" "$work/restored/$claim/example.db"
+  [[ $(sqlite3 -readonly "$work/restored/$claim/example.db" "PRAGMA integrity_check; SELECT id FROM sample;") == $'ok\n42' ]]
+done
+echo "Passed: active claim rejected, failed stream discarded, both Jellyfin claim backups restored intact."

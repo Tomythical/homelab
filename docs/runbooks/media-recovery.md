@@ -32,7 +32,7 @@ bash scripts/plan-media-retention.sh | jq 'map(.claim)'
 
 The first checks Kustomize output and the Seerr chart digest. The second runs an
 offline mock with real GnuPG and SQLite. The third only reads PV and PVC metadata.
-The inventory is pinned to the 17 existing claims. Review the scripts when the
+The inventory is pinned to 18 claims, including the retained Jellyfin v12 claim. Review the scripts when the
 inventory or Seerr chart changes.
 
 * Reconcile the Flux prune annotations and Seerr's Helm `keep` annotation through
@@ -49,14 +49,14 @@ inventory or Seerr chart changes.
   exact context and PV name again. First use `--dry-run=server` under that approval.
   Stop on any failure. The tests reject a changed resource or binding. Do not
   remove the tests or commit live PV identifiers. An empty plan after successful
-  validation means all 17 bound PVs have `Retain`.
+  validation means all 18 bound PVs have `Retain`.
 * A partial change is safe to leave in place. Regenerate the plan to resume.
   Retain these protections during application rollback. A released PV requires
   manual recovery; never clear its claim reference automatically.
 
 ## Cold application backup
 
-The backup script supports one of the 15 non-PostgreSQL configuration or metadata
+The backup script supports one of the 16 non-PostgreSQL configuration or metadata
 claims at a time. It requires Bash, `kubectl`, `talosctl`, `jq`, Git, `shasum`,
 GnuPG with a trusted encryption recipient, and a destination supporting hard links.
 Use a private directory (0700) on an encrypted filesystem. Confirm a separate
@@ -73,6 +73,8 @@ recovery operator can decrypt a test message first.
    ```sh
    bash scripts/backup-media-config.sh pvc-jellyfin-config "$BACKUP_DIR" "$RECOVERY_FINGERPRINT"
    ```
+
+   Use `pvc-jellyfin-config-v12` when backing up the upgraded deployment.
 
    The script checks the claim binding and pod references, then streams the Talos
    archive to GnuPG. It cannot detect transient writers between checks or host

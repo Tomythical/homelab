@@ -11,11 +11,12 @@ claims=$(
 jq -e '
   (map(.name) | sort) == ([
     "homepage-config", "mediaserver-rwo-pvc", "pinchflat", "pvc-audiobookshelf-config",
-    "pvc-audiobookshelf-metadata", "pvc-calibre-config", "pvc-jellyfin-config",
+    "pvc-audiobookshelf-metadata", "pvc-calibre-config", "pvc-jellyfin-config", "pvc-jellyfin-config-v12",
     "pvc-listenarr-config", "pvc-prowlarr-config", "pvc-radarr-config",
     "pvc-sabnzbd-config", "pvc-shelfmark-config", "pvc-sonarr-config",
     "pvc-suggestarr-config", "pvc-wizarr-config", "streamystats-db-pvc"
-  ] | sort) and all(.[]; .prune == "disabled" and .class == "local-path")
+  ] | sort) and all(.[]; .prune == "disabled" and
+    .class == (if .name == "pvc-jellyfin-config-v12" then "local-path-retain" else "local-path" end))
 ' <<<"$claims" >/dev/null || {
   echo "Check the media PVC inventory, prune annotations and existing storage classes." >&2
   exit 1
@@ -37,4 +38,4 @@ yq '.spec.values' apps/media-server/seerr/seerr.yaml |
   jq -se 'length == 1 and (.[0] | .kind == "PersistentVolumeClaim" and
     .metadata.name == "seerr-config" and .metadata.annotations["helm.sh/resource-policy"] == "keep" and
     .spec.storageClassName == "local-path" and .spec.resources.requests.storage == "1Gi")' >/dev/null
-echo "Validated 16 Flux PVCs, Seerr's Helm PVC and the opt-in retained StorageClass."
+echo "Validated 17 Flux PVCs, Seerr's Helm PVC and the opt-in retained StorageClass."
