@@ -9,4 +9,5 @@ resources:
   - webpage.yaml
   - service.yaml
   - external-secret.yaml
+  - postgres-external-secret.yaml
   - ingress.yaml
