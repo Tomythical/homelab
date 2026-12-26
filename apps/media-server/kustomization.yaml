@@ -18,3 +18,15 @@ resources:
   - wizarr/
   - calibre-web-automated/
   - shelfmark/
+patches:
+  # Applies to the raw PVCs in this tree. Seerr's chart renders its own PVC.
+  - target:
+      version: v1
+      kind: PersistentVolumeClaim
+    patch: |-
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: ignored
+        annotations:
+          kustomize.toolkit.fluxcd.io/prune: "disabled"

@@ -1,2 +1,15 @@
 talos/
 infra/tailscale/secret.yaml
+.DS_Store
+/homelab.yaml
+
+# Recovery material belongs outside this repository.
+/backups/
+*.snapshot
+*.snapshot.part
+*.snapshot.db
+*.db
+*.dump
+*.tar.gz
+*.gpg
+*.age
