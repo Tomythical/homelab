@@ -4,6 +4,42 @@ metadata:
   name: recyclarr-config
   namespace: media
 data:
+  settings.yml: |
+    resource_providers:
+      - name: travel-radarr
+        type: custom-formats
+        path: /config/custom-formats/radarr
+        service: radarr
+  travel-size.json: |
+    {
+      "trash_id": "7a01db2048a24f75a1f003f0394d1351",
+      "name": "Travel size at most 25 GiB",
+      "includeCustomFormatWhenRenaming": false,
+      "specifications": [
+        {
+          "name": "Release size",
+          "implementation": "SizeSpecification",
+          "negate": false,
+          "required": false,
+          "fields": { "min": 0, "max": 25 }
+        }
+      ]
+    }
+  travel-hdr.json: |
+    {
+      "trash_id": "7a01db2048a24f75a1f003f0394d1352",
+      "name": "Travel HDR10 metadata",
+      "includeCustomFormatWhenRenaming": false,
+      "specifications": [
+        {
+          "name": "HDR or HDR10",
+          "implementation": "ReleaseTitleSpecification",
+          "negate": false,
+          "required": false,
+          "fields": { "value": "\\bHDR(?:10(?:\\+|P(?:lus)?)?)?\\b" }
+        }
+      ]
+    }
   recyclarr.yml: |
     sonarr:
       tv:
@@ -100,7 +136,44 @@ data:
                   - WEBDL-1080p
                   - WEBRip-1080p
 
+          # Opt in per movie in Radarr only when replacement is intended; no searches are triggered.
+          # Size is a release-size proxy for bandwidth, not a Direct Play guarantee.
+          - name: Travel 4K HDR
+            reset_unmatched_scores:
+              enabled: true
+            min_format_score: 2000
+            upgrade:
+              allowed: true
+              until_quality: WEB-2160p
+            qualities:
+              - name: WEB-2160p
+                qualities:
+                  - WEBDL-2160p
+                  - WEBRip-2160p
+
         custom_formats:
+          # Both size and HDR metadata must match to reach the minimum score.
+          - trash_ids:
+              - 7a01db2048a24f75a1f003f0394d1351
+              - 7a01db2048a24f75a1f003f0394d1352
+            assign_scores_to:
+              - name: Travel 4K HDR
+                score: 1000
+
+          - trash_ids:
+              - cc5e51a9e85a6296ceefe097a77f12f4 # BCORE
+            assign_scores_to:
+              - name: Travel 4K HDR
+                score: -10000
+
+          - trash_ids:
+              - 923b6abef9b17f937fab56cfcf89e1f1 # DV (w/o HDR fallback)
+            assign_scores_to:
+              - name: Default
+                score: -10000
+              - name: Travel 4K HDR
+                score: -10000
+
           # Block ALL Dolby Vision (WEB + Disc)
           - trash_ids:
               - b337d6812e06c200ec9a2d3cfa9d20a7   # DV Boost
@@ -122,7 +195,6 @@ data:
           # 3) Prefer HDR10 / HDR10+ (raise score so these beat other releases)
           - trash_ids:
               - 493b6d1dbec3c3364c59d7607f7e3405 # HDR
-              - 923b6abef9b17f937fab56cfcf89e1f1   # DV (w/o HDR fallback)
               - c20f169ef63c5f40c2def54abaf4438e  # Web Tier 01
             assign_scores_to:
               - name: Default

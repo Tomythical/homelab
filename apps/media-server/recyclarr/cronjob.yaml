@@ -17,10 +17,8 @@ spec:
           containers:
             - name: recyclarr
               image: ghcr.io/recyclarr/recyclarr:9.2.0
-              command: ["/bin/sh", "-c"]
-              args:
-                - |
-                  recyclarr state repair --adopt && recyclarr sync
+              command: ["recyclarr"]
+              args: ["sync"]
               env:
                 - name: RECYCLARR_CONFIG_DIR
                   value: "/config"
@@ -31,7 +29,26 @@ spec:
                 - name: recyclarr-config
                   mountPath: /config/recyclarr.yml
                   subPath: recyclarr.yml
+                - name: recyclarr-config
+                  mountPath: /config/settings.yml
+                  subPath: settings.yml
+                - name: recyclarr-custom-formats
+                  mountPath: /config/custom-formats/radarr
+                  readOnly: true
           volumes:
             - name: recyclarr-config
               configMap:
                 name: recyclarr-config
+                items:
+                  - key: recyclarr.yml
+                    path: recyclarr.yml
+                  - key: settings.yml
+                    path: settings.yml
+            - name: recyclarr-custom-formats
+              configMap:
+                name: recyclarr-config
+                items:
+                  - key: travel-size.json
+                    path: travel-size.json
+                  - key: travel-hdr.json
+                    path: travel-hdr.json
