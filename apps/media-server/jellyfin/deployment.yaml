@@ -64,6 +64,11 @@ spec:
         - name: k8s-mediaserver
           image: docker.io/linuxserver/jellyfin:12.4ubu2604-ls65@sha256:fde80fd0b765cc26d60ae1d61ad33c486c04c76a2f1bce0eb9abacd1febf4448
           imagePullPolicy: Always
+          resources:
+            requests:
+              gpu.intel.com/i915: 1
+            limits:
+              gpu.intel.com/i915: 1
           envFrom:
             - configMapRef:
                 name: jellyfin-config
@@ -81,9 +86,6 @@ spec:
               mountPath: /config
             - name: mediaserver-volume
               mountPath: /data
-            - name: dri
-              mountPath: /dev/dri
-              readOnly: true
       volumes:
         - name: mediaserver-volume
           persistentVolumeClaim:
@@ -91,10 +93,6 @@ spec:
         - name: pvc-jellyfin-config
           persistentVolumeClaim:
             claimName: pvc-jellyfin-config-v12
-        - name: dri
-          hostPath:
-            path: /dev/dri
-            type: Directory
         - name: dev-tun
           hostPath:
             path: /dev/net/tun
