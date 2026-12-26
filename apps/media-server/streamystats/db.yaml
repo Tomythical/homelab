@@ -28,17 +28,17 @@ spec:
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
-                  name: streamystats-postgres
+                  name: streamystats-postgres-v2
                   key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: streamystats-postgres
+                  name: streamystats-postgres-v2
                   key: POSTGRES_PASSWORD
             - name: POSTGRES_DB
               valueFrom:
                 secretKeyRef:
-                  name: streamystats-postgres
+                  name: streamystats-postgres-v2
                   key: POSTGRES_DB
             - name: POSTGRES_HOST_AUTH_METHOD
               value: scram-sha-256
