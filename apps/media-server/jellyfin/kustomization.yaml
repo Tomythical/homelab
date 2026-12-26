@@ -6,7 +6,6 @@ resources:
   - service.yaml
   - deployment.yaml
   - pvc.yaml
-  - copy-config.yaml
   - ingress.yaml
   - external-secret.yaml
   - tailscale-rbac.yaml
