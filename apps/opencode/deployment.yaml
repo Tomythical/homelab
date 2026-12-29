@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: opencode
-          image: ghcr.io/anomalyco/opencode:2.6.7
+          image: ghcr.io/anomalyco/opencode:2.7.0
           args: ["serve", "--hostname", "0.0.0.0", "--port", "4096"]
           workingDir: /workspace
           securityContext:
