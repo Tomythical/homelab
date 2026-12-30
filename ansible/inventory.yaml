@@ -7,6 +7,8 @@ jellyfin_proxies:
     jellyfin_public_enabled: true
     wizarr_public_host: invite.tomythical.com
     wizarr_upstream_host: wizarr-invite.ratfish-company.ts.net
+    seerr_public_host: requests.tomythical.com
+    seerr_upstream_host: seerr-requests.ratfish-company.ts.net
   hosts:
     vps:
       ansible_host: ovh-vps
