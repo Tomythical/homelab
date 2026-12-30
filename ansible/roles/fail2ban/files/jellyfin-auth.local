@@ -1,0 +1,12 @@
+[sshd]
+enabled = false
+
+[jellyfin-auth]
+enabled = true
+filter = jellyfin-auth
+backend = polling
+logpath = /var/log/caddy/jellyfin-auth.log
+findtime = 10m
+maxretry = 10
+bantime = 1h
+action = jellyfin-nftables[type=multiport, port="80,443", protocol=tcp]

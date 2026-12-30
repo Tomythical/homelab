@@ -1,0 +1,47 @@
+---
+- name: Install Fail2ban without starting the Debian default jail
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+  notify: Restart fail2ban
+
+- name: Install Jellyfin authentication filter
+  ansible.builtin.copy:
+    src: jellyfin-auth.conf
+    dest: /etc/fail2ban/filter.d/jellyfin-auth.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Install Tailscale-safe nftables action
+  ansible.builtin.copy:
+    src: jellyfin-nftables.conf
+    dest: /etc/fail2ban/action.d/jellyfin-nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Configure isolated Jellyfin jail
+  ansible.builtin.copy:
+    src: jellyfin-auth.local
+    dest: /etc/fail2ban/jail.d/jellyfin-auth.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Validate complete Fail2ban configuration
+  ansible.builtin.command: /usr/bin/fail2ban-client -t
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable and start Fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started

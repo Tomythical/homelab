@@ -47,3 +47,15 @@ resource "porkbun_dns_record" "public" {
     prevent_destroy = true
   }
 }
+
+resource "porkbun_dns_record" "invite" {
+  domain    = "tomythical.com"
+  subdomain = "invite"
+  type      = "A"
+  content   = var.vps_ipv4
+  ttl       = 600
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

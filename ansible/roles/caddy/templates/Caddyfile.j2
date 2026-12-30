@@ -9,12 +9,89 @@
 }
 
 {{ jellyfin_public_host }} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
 {% if jellyfin_public_enabled | default(false) | bool %}
-	reverse_proxy {{ jellyfin_upstream_host }}:{{ jellyfin_upstream_port }} {
-		header_up -Forwarded
-		header_up -X-Real-IP
+	log {
+		output file /var/log/caddy/jellyfin-auth.log {
+			mode 0600
+			roll_size 1MiB
+			roll_keep 1
+			roll_keep_for 24h
+		}
+		format filter {
+			wrap json
+			request>uri delete
+			request>headers delete
+			request>host delete
+			request>remote_port delete
+			request>client_ip delete
+			request>proto delete
+			request>tls delete
+			resp_headers delete
+			user_id delete
+		}
+	}
+	@not_login {
+		not {
+			method POST
+			path_regexp login (?i)^/users/authenticatebyname/?$
+		}
+	}
+	route {
+		log_skip @not_login
+		reverse_proxy {{ jellyfin_upstream_host }}:{{ jellyfin_upstream_port }} {
+			header_up -Forwarded
+			header_up -X-Real-IP
+		}
 	}
 {% else %}
 	respond 404
 {% endif %}
+}
+
+{{ wizarr_public_host }} {
+	# Match the original, escaped request target, not Caddy's normalized path.
+	# Query strings are allowed, but encoded path characters and dot segments are not.
+	@allowed expression `({http.request.method} in ['GET', 'HEAD'] && {http.request.orig_uri}.matches('^/(j/[A-Za-z0-9_-]+|static/[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+)*)*|wizard/((pre-wizard(/(complete|[0-9]+))?|post-wizard(/[0-9]+)?|complete|bundle/[0-9]+|help))?)([?].*)?$')) || ({http.request.method} == 'POST' && {http.request.orig_uri}.matches('^/invitation/process([?].*)?$'))`
+	@form_pages expression `({http.request.method} in ['GET', 'HEAD']) && {http.request.orig_uri}.matches('^/(j/[A-Za-z0-9_-]+|wizard/((pre-wizard(/(complete|[0-9]+))?|post-wizard(/[0-9]+)?|complete|bundle/[0-9]+|help))?)([?].*)?$')`
+	route {
+		header {
+			>Strict-Transport-Security "max-age=31536000"
+			>X-Content-Type-Options "nosniff"
+			>X-Frame-Options "SAMEORIGIN"
+			>Referrer-Policy "no-referrer"
+			>Cache-Control "no-store"
+			-Server
+		}
+		# Permit the same-origin Referer needed by CSRF checks on form pages.
+		header @form_pages >Referrer-Policy "same-origin"
+		reverse_proxy @allowed https://{{ wizarr_upstream_host }} {
+			header_up Host {{ wizarr_upstream_host }}
+			header_up -Forwarded
+			header_up -X-Real-IP
+			header_up -X-Forwarded-*
+			header_up -X-Client-IP
+			header_up -X-Cluster-Client-IP
+			header_up -True-Client-IP
+			header_up -CF-Connecting-IP
+			header_up -Fastly-Client-IP
+			header_up -Fly-Client-IP
+			header_up -X-Envoy-External-Address
+			header_up -X-ProxyUser-IP
+			header_up -X-Host
+			header_up -X-Original-*
+			header_up -X-Rewrite-URL
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {{ wizarr_public_host }}
+			header_up X-Wizarr-Client-IP {http.request.remote.host}
+		}
+		respond 404
+	}
 }

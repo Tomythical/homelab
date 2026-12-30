@@ -1,8 +1,10 @@
 # Jellyfin public DNS
 
-This root manages one Porkbun A record, `jellyfin.tomythical.com`
-→ `51.195.150.32`, TTL 600. It does not configure the proxy, VPS, firewall,
-or any other DNS records. Terraform created record `615666546` in **local
+This root manages the Porkbun A records `jellyfin.tomythical.com` and
+`invite.tomythical.com` → `51.195.150.32`, TTL 600. The invite record is
+intended configuration; check the live zone and state before applying it.
+It does not configure the proxy, VPS, firewall, or other DNS records.
+Terraform created the Jellyfin record `615666546` in **local
 state** on the deployment Mac. The import block supports state recovery.
 Back up `terraform.tfstate` securely before moving to a new controller.
 
@@ -48,6 +50,14 @@ Back up `terraform.tfstate` securely before moving to a new controller.
    changes require a separate reviewed workflow; this configuration is not
    an automated DNS change tool.
 
+The adoption guard allows only the original Jellyfin import and will reject
+the additional invite record creation. For the invite record, inspect the
+zone and state for an existing record first; import an existing record using
+a separately reviewed import workflow, or review a saved plan showing only
+the intended create when absent. Coordinate DNS writers and use a secure
+state backup. Never run the original adoption guard as a substitute for this
+review.
+
 From this directory, in a subshell with Doppler CLI access:
 
 ```sh
@@ -68,9 +78,11 @@ commands with `sh adopt.sh` (guarded plan and apply). Keep shell tracing
 off. Enable API access only for `tomythical.com`. Terraform 1.9.8 was
 used for adoption.
 
-The import block is mandatory: never remove it to get a create plan through.
-Do not run raw `terraform apply`, `terraform import`, `-target`, or
-`-refresh=false` as a substitute for the checked workflow. The guard script
+The Jellyfin import block is mandatory: never remove it to get a create plan
+through. Do not bypass the checked workflow for the original Jellyfin
+adoption with raw `terraform apply`, `terraform import`, `-target`, or
+`-refresh=false`. The invite record requires the separate reviewed workflow
+above, including a saved plan before applying. The guard script
 is a procedural safety boundary, not an enforcement mechanism against a
 caller bypassing it. `prevent_destroy` blocks planned destruction while the
 resource remains in configuration; it does not protect after configuration or
