@@ -55,12 +55,72 @@ schedule Tailscale upgrades and any required reboots separately.
   grant narrow. Recheck the actual peer if switching to kernel networking.
   Do not classify the internet or the whole tailnet as local. These are
   application settings on the PVC, managed through Jellyfin's API/UI.
-* Caddy manages TLS and HTTP redirects. It replaces untrusted forwarded
-  headers, preserves Host and supports WebSockets and byte ranges without
-  extra buffering or stream deadlines. Access logging is off; request
-  error and proxy loggers are excluded to keep URLs out of the journal.
-  Avoid debug logging and credentials in URLs. Keep the admin endpoint
-  bound to loopback.
+* The two existing non-admin accounts were set to lock after five failed
+  attempts. The administrator retains the prior policy. This is a per-user
+  setting. After creating a user, check the lockout threshold in Dashboard
+  → Users. If locked out, an administrator must review and re-enable the
+  account. Never use a real family account to exercise lockouts.
+
+### Wizarr
+
+Use `http://jellyfin.media-server.svc.cluster.local:8096` as Wizarr's internal
+server URL and `https://jellyfin.tomythical.com` as the external URL. Create
+a separate revocable Jellyfin API key for Wizarr and treat it as an admin
+credential. Do not reuse the temporary setup key.
+
+Wizarr currently has `DISABLE_BUILTIN_AUTH=true` and a Tailscale-only
+ingress. Keep that endpoint private. Public Jellyfin access does not make
+Wizarr invitations accessible off-tailnet. Before introducing a public
+onboarding route, secure administration and verify anonymous users can
+only access the intended invitation flow.
+
+Choose libraries explicitly. Disable downloads and live TV on the server
+as well as on invitations: Wizarr's server defaults can override unchecked
+invitation options. Use short-lived single-use invitations. Verify the
+resulting Jellyfin account's remote access, hidden status, lockout threshold,
+library access and deletion permissions before inviting more users.
+
+### Storage and credentials
+
+Only the Tailscale sidecar needs the projected Kubernetes API credentials.
+After a rollout, verify the Jellyfin container lacks the service account
+token and the sidecar retains its IP. Do not print token contents.
+
+The media PVC remains read-write. All three libraries currently save
+downloaded subtitles alongside their media. Transcodes use `/transcode`;
+metadata and cache live under `/config`. Before mounting `/data` read-only,
+change subtitle storage, verify manual downloads, chapter/trickplay output
+and plugins, and test a scan and playback. Keep `/config` and `/transcode`
+writable. The downloader's own mount can remain writable independently.
+
+### Public reverse proxy
+
+The checked-in Ansible configuration is the intended state; applying the
+playbook and checking the VPS are necessary to establish what is live.
+
+* Caddy manages TLS and HTTP redirects. It removes incoming `Forwarded` and
+  `X-Real-IP` headers, handles `X-Forwarded-*` using its reverse-proxy
+  defaults, preserves Host and supports WebSockets and byte ranges without
+  extra buffering or stream deadlines. Responses set HSTS
+  (`max-age=31536000`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: SAMEORIGIN` and `Referrer-Policy: no-referrer`; the
+  `Server` header is removed. Keep the admin endpoint bound to loopback.
+* When public access is enabled, Caddy writes filtered JSON access logs only
+  for POST requests to `/Users/AuthenticateByName` (case-insensitive, with
+  an optional trailing slash). The log includes the remote IP and response
+  status but removes the URI, request and response headers, and other fields.
+  The private `/var/log/caddy/jellyfin-auth.log` is configured with mode
+  `0600`, 1 MiB rotation, one retained roll and a 24-hour roll setting;
+  these settings are not a guarantee of deletion by a particular time.
+  The default request error, access and reverse-proxy loggers are excluded
+  from the journal. Avoid debug logging and credentials in URLs.
+* Fail2ban's `jellyfin-auth` jail watches that file for 401 or 403 responses:
+  10 matches from an IP within 10 minutes trigger a one-hour ban. Its
+  nftables action blocks TCP 80 and 443 from that IP except traffic arriving
+  on `tailscale0`; it is not a Jellyfin account lockout and does not monitor
+  other authentication routes. The Ansible configuration disables the
+  default `sshd` jail. A shared public IP can affect multiple clients.
+  In staging, Caddy returns 404 and does not configure this access log.
 
 ## Validation and troubleshooting
 
@@ -68,8 +128,22 @@ schedule Tailscale upgrades and any required reboots separately.
 dig +short @1.1.1.1 jellyfin.tomythical.com
 uv run --no-project --python 3.11 python scripts/jellyfin-proxy-test.py
 ssh ovh-vps 'sudo /usr/local/bin/vps-monitor; sudo journalctl -u vps-monitor.service -n 10'
-ssh ovh-vps 'sudo nft list table inet homelab_filter; sudo systemctl status caddy tailscaled'
+ssh ovh-vps 'sudo nft list table inet homelab_filter; sudo systemctl status caddy tailscaled fail2ban'
+ssh ovh-vps 'sudo fail2ban-client -t; sudo fail2ban-client status; sudo fail2ban-client status jellyfin-auth'
 ssh ovh-vps 'curl -fsS http://jellyfin-direct.ratfish-company.ts.net:8096/health'
+```
+
+After deploying, check the Caddy and Fail2ban service status and jail output,
+and inspect the authentication log and nftables rules on the VPS as needed
+without sharing client IPs or log contents. Confirm the expected filtered
+login entries and bans using an approved disposable test account and client,
+not a family account; account lockouts can occur independently. Do not assume
+the configuration is active or that bans work until verified. To release an
+incorrect ban after investigating it, replace the placeholder with the affected
+IP:
+
+```sh
+ssh ovh-vps 'sudo fail2ban-client set jellyfin-auth unbanip <IP>'
 ```
 
 Run from outside the VPS. For authenticated checks supply a temporary

@@ -15,4 +15,5 @@
     - tailscale
     - security
     - caddy
+    - fail2ban
     - monitoring

@@ -20,6 +20,23 @@
     policy_rc_d: 101
   notify: Restart caddy
 
+- name: Create private Caddy log directory
+  ansible.builtin.file:
+    path: /var/log/caddy
+    state: directory
+    owner: caddy
+    group: caddy
+    mode: "0700"
+
+- name: Create authentication log before starting Fail2ban
+  ansible.builtin.copy:
+    content: ""
+    dest: /var/log/caddy/jellyfin-auth.log
+    owner: caddy
+    group: caddy
+    mode: "0600"
+    force: false
+
 - name: Configure Caddy
   ansible.builtin.template:
     src: Caddyfile.j2
