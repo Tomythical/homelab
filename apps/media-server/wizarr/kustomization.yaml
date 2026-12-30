@@ -7,3 +7,4 @@ resources:
   - deployment.yaml
   - pvc.yaml
   - ingress.yaml
+  - invite-ingress.yaml

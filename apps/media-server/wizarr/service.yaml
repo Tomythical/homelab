@@ -5,8 +5,13 @@ metadata:
   namespace: media-server
 spec:
   ports:
-    - port: 5690
+    - name: web
+      port: 5690
       targetPort: 5690
+      protocol: TCP
+    - name: invite
+      port: 5691
+      targetPort: 5691
       protocol: TCP
   selector:
     app: wizarr
