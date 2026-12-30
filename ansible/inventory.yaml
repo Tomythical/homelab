@@ -5,6 +5,8 @@ jellyfin_proxies:
     jellyfin_upstream_ip: 100.127.98.82
     jellyfin_public_host: jellyfin.tomythical.com
     jellyfin_public_enabled: true
+    wizarr_public_host: invite.tomythical.com
+    wizarr_upstream_host: wizarr-invite.ratfish-company.ts.net
   hosts:
     vps:
       ansible_host: ovh-vps
