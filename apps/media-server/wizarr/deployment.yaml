@@ -52,22 +52,16 @@ spec:
           envFrom:
             - configMapRef:
                 name: wizarr-config
-          ports:
-            - name: wizarr-port
-              containerPort: 5690
-              protocol: TCP
           livenessProbe:
-            httpGet:
-              path: /health
-              port: 5690
+            exec:
+              command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5692/health', timeout=3).close()"]
             initialDelaySeconds: 60
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
-            httpGet:
-              path: /health
-              port: 5690
+            exec:
+              command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5692/health', timeout=3).close()"]
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
@@ -89,7 +83,44 @@ spec:
               mountPath: /tmp
             - name: gunicorn-dir
               mountPath: /.gunicorn
+        - name: haproxy
+          image: haproxy:3.2-alpine
+          ports:
+            - name: private
+              containerPort: 5690
+            - name: invite
+              containerPort: 5691
+          livenessProbe:
+            tcpSocket:
+              port: private
+            periodSeconds: 30
+          readinessProbe:
+            tcpSocket:
+              port: invite
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "10m"
+            limits:
+              memory: "128Mi"
+              cpu: "250m"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: haproxy-config
+              mountPath: /usr/local/etc/haproxy
+              readOnly: true
       volumes:
+        - name: haproxy-config
+          configMap:
+            name: wizarr-haproxy
         - name: pvc-wizarr-config
           persistentVolumeClaim:
             claimName: pvc-wizarr-config
