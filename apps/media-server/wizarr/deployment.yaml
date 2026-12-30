@@ -16,6 +16,8 @@ spec:
     metadata:
       labels:
         app: wizarr
+      annotations:
+        homelab.local/wizarr-builtin-auth: "enabled"
     spec:
       securityContext:
         runAsUser: 1000

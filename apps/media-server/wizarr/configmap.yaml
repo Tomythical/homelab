@@ -7,7 +7,7 @@ data:
   PUID: "1000"
   PGID: "1000"
   TZ: "Europe/London"
-  DISABLE_BUILTIN_AUTH: "true"
+  DISABLE_BUILTIN_AUTH: "false"
   GUNICORN_WORKERS: "2"
   GUNICORN_CMD_ARGS: "--pid /tmp/gunicorn.pid --worker-tmp-dir /tmp"
   XDG_CACHE_HOME: "/data/.cache"
