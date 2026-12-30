@@ -5,3 +5,4 @@ resources:
   - seerr.yaml
   - ingress.yaml
   - service.yaml
+  - seerr-requests.yaml
