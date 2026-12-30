@@ -84,7 +84,7 @@ spec:
             - name: gunicorn-dir
               mountPath: /.gunicorn
         - name: haproxy
-          image: haproxy:3.2-alpine
+          image: haproxy:3.5-alpine
           ports:
             - name: private
               containerPort: 5690
