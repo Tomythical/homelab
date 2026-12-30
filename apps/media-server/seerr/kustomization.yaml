@@ -6,3 +6,8 @@ resources:
   - ingress.yaml
   - service.yaml
   - seerr-requests.yaml
+  - gateway.yaml
+configMapGenerator:
+  - name: seerr-requests-haproxy
+    files:
+      - haproxy.cfg=gateway.cfg
