@@ -1,0 +1,10 @@
+---
+- name: Restart caddy
+  ansible.builtin.systemd:
+    name: caddy
+    state: restarted
+
+- name: Reload caddy
+  ansible.builtin.systemd:
+    name: caddy
+    state: reloaded

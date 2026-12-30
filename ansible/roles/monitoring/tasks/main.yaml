@@ -1,0 +1,37 @@
+---
+- name: Install monitoring script
+  ansible.builtin.template:
+    src: vps-monitor.py.j2
+    dest: /usr/local/bin/vps-monitor
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install monitoring service
+  ansible.builtin.template:
+    src: vps-monitor.service.j2
+    dest: /etc/systemd/system/vps-monitor.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install monitoring timer
+  ansible.builtin.template:
+    src: vps-monitor.timer.j2
+    dest: /etc/systemd/system/vps-monitor.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart monitoring timer
+
+- name: Apply systemd unit changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable monitoring timer
+  ansible.builtin.systemd:
+    name: vps-monitor.timer
+    enabled: true
+    state: started

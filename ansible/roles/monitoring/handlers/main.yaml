@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart monitoring timer
+  ansible.builtin.systemd:
+    name: vps-monitor.timer
+    state: restarted

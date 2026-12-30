@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+# Replace only this table in one nft transaction; leave all other tables alone.
+{
+  if /usr/sbin/nft list table inet homelab_filter >/dev/null 2>&1; then
+    echo 'delete table inet homelab_filter'
+  fi
+  cat <<'EOF'
+table inet homelab_filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    iifname "tailscale0" accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    udp sport 67 udp dport 68 accept
+    udp sport 547 udp dport 546 accept
+    udp dport 41641 accept
+    tcp dport { 22, 80, 443 } accept
+  }
+}
+EOF
+} | /usr/sbin/nft -f -

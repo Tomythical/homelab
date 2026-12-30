@@ -1,0 +1,13 @@
+[Unit]
+Description=Record VPS and Jellyfin health metrics
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vps-monitor
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

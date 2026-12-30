@@ -1,0 +1,79 @@
+---
+- name: Check whether Tailscale is installed
+  ansible.builtin.command: dpkg-query -W -f=${Status} tailscale
+  register: tailscale_package
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install Tailscale from its official Debian repository
+  when: "'install ok installed' not in tailscale_package.stdout"
+  block:
+    - name: Install repository prerequisites
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Tailscale repository signing key
+      ansible.builtin.get_url:
+        url: https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg
+        dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Configure signed Tailscale repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main"
+        filename: tailscale
+        state: present
+        update_cache: true
+
+    - name: Install Tailscale
+      ansible.builtin.apt:
+        name: tailscale
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+- name: Enable and start Tailscale daemon
+  ansible.builtin.systemd_service:
+    name: tailscaled.service
+    enabled: true
+    state: started
+
+- name: Check Tailscale IPv4 connectivity
+  ansible.builtin.command: tailscale ip -4
+  register: tailscale_ipv4
+  changed_when: false
+  failed_when: tailscale_ipv4.rc != 0 or tailscale_ipv4.stdout | trim | length == 0
+
+- name: Require shared Jellyfin upstream settings
+  ansible.builtin.assert:
+    that:
+      - jellyfin_upstream_host is defined
+      - jellyfin_upstream_port is defined
+      - jellyfin_upstream_ip is defined
+      - jellyfin_upstream_host | default('') | length > 0
+      - jellyfin_upstream_ip | default('') | length > 0
+    fail_msg: Set jellyfin_upstream_host, jellyfin_upstream_port and jellyfin_upstream_ip in inventory.
+
+- name: Resolve the Jellyfin upstream
+  ansible.builtin.command:
+    argv:
+      - getent
+      - ahostsv4
+      - "{{ jellyfin_upstream_host }}"
+  register: jellyfin_resolution
+  changed_when: false
+  failed_when: jellyfin_resolution.rc != 0 or jellyfin_upstream_ip not in (jellyfin_resolution.stdout_lines | map('split') | map('first') | list)
+
+- name: Check Jellyfin health over HTTP
+  ansible.builtin.uri:
+    url: "http://{{ jellyfin_upstream_host }}:{{ jellyfin_upstream_port }}/health"
+    status_code: 200
+    use_proxy: false

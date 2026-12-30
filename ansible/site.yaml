@@ -1,0 +1,18 @@
+---
+- name: Configure VPS
+  hosts: jellyfin_proxies
+  become: true
+  pre_tasks:
+    - name: Verify target hostname
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.hostname == expected_hostname
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+        fail_msg: "Refusing to configure an unexpected host."
+  roles:
+    - common
+    - tailscale
+    - security
+    - caddy
+    - monitoring

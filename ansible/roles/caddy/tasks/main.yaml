@@ -1,0 +1,37 @@
+---
+- name: Check for an existing Debian backports source
+  ansible.builtin.command: apt-cache policy
+  changed_when: false
+  register: apt_sources
+
+- name: Configure Debian trixie backports
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://deb.debian.org/debian trixie-backports main"
+    state: present
+    filename: trixie-backports
+    update_cache: true
+  when: "'trixie-backports' not in apt_sources.stdout"
+
+- name: Install Caddy from backports
+  ansible.builtin.apt:
+    name: caddy
+    default_release: trixie-backports
+    state: latest
+    policy_rc_d: 101
+  notify: Restart caddy
+
+- name: Configure Caddy
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: caddy
+    mode: "0640"
+    validate: "/usr/bin/caddy validate --config %s --adapter caddyfile"
+  notify: Reload caddy
+
+- name: Enable and start Caddy
+  ansible.builtin.systemd:
+    name: caddy
+    enabled: true
+    state: started

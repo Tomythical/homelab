@@ -1,0 +1,74 @@
+#!/usr/bin/python3
+"""Emit small, credential-free health records to the systemd journal."""
+import os
+import subprocess
+import time
+import urllib.error
+import urllib.request
+
+
+def cpu():
+    with open("/proc/stat", encoding="ascii") as source:
+        fields = [int(value) for value in source.readline().split()[1:]]
+    return sum(fields), fields[3] + fields[4]
+
+
+def http_status(url, host=None):
+    request = urllib.request.Request(url, headers={"Host": host} if host else {})
+    # Do not follow redirects or use environment proxies.
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(request, timeout=10) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except (OSError, ValueError):
+        return 0
+
+
+first_total, first_idle = cpu()
+time.sleep(1)
+total, idle = cpu()
+cpu_percent = 100 * (1 - (idle - first_idle) / max(total - first_total, 1))
+with open("/proc/meminfo", encoding="ascii") as source:
+    memory = {line.split(":")[0]: int(line.split()[1]) for line in source if ":" in line}
+disk = os.statvfs("/")
+network_rx = network_tx = 0
+with open("/proc/net/dev", encoding="ascii") as source:
+    for line in source:
+        if ":" not in line:
+            continue
+        interface, counters = line.split(":", 1)
+        if interface.strip() == "{{ ansible_facts.default_ipv4.interface }}":
+            values = counters.split()
+            network_rx += int(values[0])
+            network_tx += int(values[8])
+caddy = subprocess.run(
+    ["/usr/bin/systemctl", "is-active", "--quiet", "caddy"],
+    check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+).returncode == 0
+upstream = http_status(
+    "http://{{ jellyfin_upstream_ip }}:{{ jellyfin_upstream_port }}/health",
+    "{{ jellyfin_upstream_host }}",
+)
+print(
+    f"caddy_active={int(caddy)} cpu_percent={cpu_percent:.1f} "
+    f"memory_total_kib={memory['MemTotal']} memory_available_kib={memory['MemAvailable']} "
+    f"disk_total_bytes={disk.f_blocks * disk.f_frsize} "
+    f"disk_available_bytes={disk.f_bavail * disk.f_frsize} "
+    f"network_rx_bytes={network_rx} network_tx_bytes={network_tx} "
+    f"upstream_http_status={upstream}",
+    flush=True,
+)
+{% if jellyfin_public_enabled | bool %}
+public = http_status("https://{{ jellyfin_public_host }}/health")
+print(f"public_https_status={public}", flush=True)
+if public != 200:
+    raise SystemExit(1)
+{% endif %}
+if not caddy or upstream != 200:
+    raise SystemExit(1)

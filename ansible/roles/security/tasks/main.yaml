@@ -1,0 +1,99 @@
+---
+- name: Ensure the managed SSH port is allowed by the firewall
+  ansible.builtin.assert:
+    that:
+      - ansible_port | default(22) | int == 22
+    fail_msg: The firewall permits SSH on port 22 only; set the SSH port to 22 before applying this role.
+
+- name: Check fresh key-only SSH access from the controller
+  ansible.builtin.command:
+    argv: "{{ ['ssh', '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ControlPath=none', '-o', 'PreferredAuthentications=publickey', '-p', (hostvars[inventory_hostname].ansible_port | default(22) | string)] + (['-i', hostvars[inventory_hostname].ansible_ssh_private_key_file] if hostvars[inventory_hostname].ansible_ssh_private_key_file is defined else []) + ['-l', hostvars[inventory_hostname].ansible_user, hostvars[inventory_hostname].ansible_host, 'sudo -n true'] }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Install firewall and SSH packages
+  ansible.builtin.apt:
+    name:
+      - nftables
+      - openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+
+- name: Configure and validate key-only SSH
+  block:
+    - name: Configure SSH before cloud-init settings
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-homelab-key-only.conf
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        validate: /usr/sbin/sshd -t -f %s
+        content: |
+          PubkeyAuthentication yes
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          AuthenticationMethods publickey
+      register: homelab_sshd_config
+      notify: Reload SSH
+
+    - name: Validate complete SSH configuration
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+      when: not ansible_check_mode
+  rescue:
+    - name: Restore previous SSH drop-in
+      ansible.builtin.copy:
+        src: "{{ homelab_sshd_config.backup_file }}"
+        dest: /etc/ssh/sshd_config.d/00-homelab-key-only.conf
+        remote_src: true
+        mode: "0644"
+      when: homelab_sshd_config.backup_file is defined
+
+    - name: Remove newly created SSH drop-in after failed validation
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-homelab-key-only.conf
+        state: absent
+      when:
+        - homelab_sshd_config is defined
+        - homelab_sshd_config.changed | default(false)
+        - homelab_sshd_config.backup_file is not defined
+
+    - name: Stop after failed SSH configuration validation
+      ansible.builtin.fail:
+        msg: SSH configuration failed validation; the previous drop-in was restored.
+
+- name: Install isolated firewall loader
+  ansible.builtin.copy:
+    src: homelab-nftables
+    dest: /usr/local/sbin/homelab-nftables
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart homelab firewall
+
+- name: Install isolated firewall service
+  ansible.builtin.copy:
+    src: homelab-nftables.service
+    dest: /etc/systemd/system/homelab-nftables.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: homelab_firewall_service
+  notify: Restart homelab firewall
+
+- name: Reload systemd when firewall unit changes
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: homelab_firewall_service.changed
+
+- name: Enable and start isolated firewall
+  ansible.builtin.systemd_service:
+    name: homelab-nftables.service
+    enabled: true
+    state: started

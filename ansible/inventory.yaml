@@ -1,0 +1,13 @@
+jellyfin_proxies:
+  vars:
+    jellyfin_upstream_host: jellyfin-direct.ratfish-company.ts.net
+    jellyfin_upstream_port: 8096
+    jellyfin_upstream_ip: 100.127.98.82
+    jellyfin_public_host: jellyfin.tomythical.com
+    jellyfin_public_enabled: true
+  hosts:
+    vps:
+      ansible_host: ovh-vps
+      ansible_user: debian
+      ansible_ssh_common_args: "-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no"
+      expected_hostname: vps-0c5e005a

@@ -1,0 +1,20 @@
+{
+	# Request URIs can contain credentials, including in error messages.
+	servers {
+		protocols h1 h2
+	}
+	log default {
+		exclude http.log.error http.log.access http.handlers.reverse_proxy
+	}
+}
+
+{{ jellyfin_public_host }} {
+{% if jellyfin_public_enabled | default(false) | bool %}
+	reverse_proxy {{ jellyfin_upstream_host }}:{{ jellyfin_upstream_port }} {
+		header_up -Forwarded
+		header_up -X-Real-IP
+	}
+{% else %}
+	respond 404
+{% endif %}
+}
