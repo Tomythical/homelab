@@ -21,6 +21,7 @@ spec:
       securityContext:
         fsGroup: 1000
       serviceAccountName: tailscale
+      automountServiceAccountToken: false
       initContainers:
         - name: fix-jellyfin-perms
           image: busybox
@@ -61,6 +62,9 @@ spec:
           volumeMounts:
             - name: dev-tun
               mountPath: /dev/net/tun
+            - name: kube-api-access
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
         - name: k8s-mediaserver
           image: docker.io/linuxserver/jellyfin:12.4ubu2604-ls65@sha256:fde80fd0b765cc26d60ae1d61ad33c486c04c76a2f1bce0eb9abacd1febf4448
           imagePullPolicy: Always
@@ -87,6 +91,23 @@ spec:
             - name: mediaserver-volume
               mountPath: /data
       volumes:
+        - name: kube-api-access
+          projected:
+            defaultMode: 420
+            sources:
+              - serviceAccountToken:
+                  expirationSeconds: 3607
+                  path: token
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace
         - name: mediaserver-volume
           persistentVolumeClaim:
             claimName: mediaserver-rwo-pvc
