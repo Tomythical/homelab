@@ -95,3 +95,39 @@
 		respond 404
 	}
 }
+
+{{ seerr_public_host }} {
+	header {
+		>Strict-Transport-Security "max-age=31536000"
+		>X-Content-Type-Options "nosniff"
+		>X-Frame-Options "DENY"
+		>Referrer-Policy "same-origin"
+		-Server
+	}
+	reverse_proxy https://{{ seerr_upstream_host }} {
+		header_up Host {{ seerr_upstream_host }}
+		header_up -Forwarded
+		header_up -X-Forwarded-*
+		header_up -X-Real-IP
+		header_up -X-Client-IP
+		header_up -X-Cluster-Client-IP
+		header_up -True-Client-IP
+		header_up -CF-Connecting-IP
+		header_up -Fastly-Client-IP
+		header_up -Fly-Client-IP
+		header_up -X-Envoy-External-Address
+		header_up -X-ProxyUser-IP
+		header_up -X-Host
+		header_up -X-Original-*
+		header_up -X-Rewrite-URL
+		header_up -X-Remote-*
+		header_up -Remote-User
+		header_up -X-Auth-*
+		header_up -X-Authenticated-*
+		header_up -X-User
+		header_up -X-Email
+		header_up -X-Api-Key
+		header_up -Authorization
+		header_up X-Seerr-Client-IP {http.request.remote.host}
+	}
+}
