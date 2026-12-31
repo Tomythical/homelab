@@ -7,5 +7,6 @@ resources:
 - namespaces.yaml
 - apps.yaml
 - infra.yaml
+- talos-connector.yaml
 - external-secrets.yaml
 - automation.yaml
