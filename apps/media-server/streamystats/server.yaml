@@ -16,6 +16,7 @@ spec:
       labels:
         app: streamystats-job-server
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: job-server
           image: ghcr.io/fredrikburmester/streamystats-job-server:v2.23.9

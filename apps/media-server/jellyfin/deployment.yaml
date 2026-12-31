@@ -18,6 +18,8 @@ spec:
     spec:
       dnsPolicy: ClusterFirst
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         fsGroup: 1000
       serviceAccountName: tailscale
       automountServiceAccountToken: false

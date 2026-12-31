@@ -18,6 +18,7 @@ spec:
       labels:
         app: streamystats-db
     spec:
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000
       containers:

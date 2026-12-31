@@ -19,7 +19,10 @@ spec:
       annotations:
         homelab.local/wizarr-builtin-auth: "enabled"
     spec:
+      automountServiceAccountToken: false
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000

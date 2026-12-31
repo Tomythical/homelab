@@ -16,6 +16,7 @@ spec:
       labels:
         app: streamystats-nextjs
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: nextjs
           image: ghcr.io/fredrikburmester/streamystats-nextjs:v2.23.9
