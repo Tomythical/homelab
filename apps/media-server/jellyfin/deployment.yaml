@@ -16,8 +16,7 @@ spec:
       labels:
         app: jellyfin
     spec:
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
+      dnsPolicy: ClusterFirst
       securityContext:
         fsGroup: 1000
       serviceAccountName: tailscale
@@ -48,6 +47,8 @@ spec:
         - name: tailscale-sidecar
           image: ghcr.io/tailscale/tailscale:v1.106.6
           env:
+            - name: TS_USERSPACE
+              value: "true"
             - name: TS_HOSTNAME
               value: jellyfin-direct
             - name: TS_AUTHKEY
@@ -56,12 +57,10 @@ spec:
                   name: jellyfin-ts-secret
                   key: TS_AUTHKEY
           securityContext:
+            allowPrivilegeEscalation: false
             capabilities:
-              add:
-               - NET_ADMIN
+              drop: ["NET_RAW", "NET_ADMIN"]
           volumeMounts:
-            - name: dev-tun
-              mountPath: /dev/net/tun
             - name: kube-api-access
               mountPath: /var/run/secrets/kubernetes.io/serviceaccount
               readOnly: true
@@ -114,7 +113,3 @@ spec:
         - name: pvc-jellyfin-config
           persistentVolumeClaim:
             claimName: pvc-jellyfin-config-v12
-        - name: dev-tun
-          hostPath:
-            path: /dev/net/tun
-            type: CharDevice
