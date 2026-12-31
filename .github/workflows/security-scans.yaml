@@ -1,0 +1,66 @@
+name: Security scans
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "infra/**"
+      - "cluster/**"
+      - ".github/workflows/security-scans.yaml"
+      - ".github/scripts/media-images.rb"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Scan Kubernetes configuration
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+          format: table
+          output: config-report.txt
+          cache: "false"
+      - name: Discover and scan media images
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p image-reports
+          ruby .github/scripts/media-images.rb > image-reports/images.txt || exit 1
+          failed=0
+          index=0
+          while IFS= read -r image; do
+            index=$((index + 1))
+            printf 'Scanning %s\n' "$image"
+            if ! trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --no-progress --format table --output "image-reports/${index}.txt" "$image"; then
+              echo "::error::Scan failed for $image"
+              failed=1
+            fi
+            printf '%s\t%s\n' "$index" "$image" >> image-reports/index.txt
+          done < image-reports/images.txt
+          exit "$failed"
+      - name: Publish reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-scan-reports
+          path: |
+            config-report.txt
+            image-reports/
+          if-no-files-found: warn
+          retention-days: 14
