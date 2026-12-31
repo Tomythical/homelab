@@ -11,4 +11,3 @@ resources:
   - ../../apps/waha/
   - ../../apps/hermes-agent/
   - ../../apps/opencode/
-  - authentik-ingress.yaml
