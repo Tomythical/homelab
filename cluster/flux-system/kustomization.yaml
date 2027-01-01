@@ -10,3 +10,16 @@ resources:
 - talos-connector.yaml
 - external-secrets.yaml
 - automation.yaml
+patches:
+- target:
+    group: networking.k8s.io
+    version: v1
+    kind: NetworkPolicy
+    namespace: flux-system
+    name: allow-egress|allow-scraping|allow-webhooks
+  patch: |-
+    - op: replace
+      path: /spec/podSelector
+      value:
+        matchLabels:
+          homelab.tomythical.com/network-policy-canary: "true"
