@@ -1,0 +1,10 @@
+{"items":[
+ {"kind":"Service","metadata":{"name":"calibre","namespace":"media"},"spec":{"type":"NodePort","ports":[{"port":8083,"nodePort":30883}]}},
+ {"kind":"Service","metadata":{"name":"external","namespace":"media"},"spec":{"externalIPs":["192.0.2.2","192.0.2.1"]}},
+ {"kind":"Service","metadata":{"name":"internal"},"spec":{"type":"ClusterIP"}},
+ {"kind":"Service","metadata":{"name":"lb"},"spec":{"type":"LoadBalancer"},"status":{"loadBalancer":{"ingress":[{"hostname":"example.invalid"},{"ip":"192.0.2.5"}]}}},
+ {"kind":"Deployment","metadata":{"name":"upsnap","namespace":"automation"},"spec":{"template":{"spec":{"hostNetwork":true,"hostPID":true,"hostIPC":true,"initContainers":[{"name":"init","ports":[{"hostPort":1234,"containerPort":1234}]}],"containers":[{"name":"app","ports":[{"hostPort":9876,"containerPort":80,"protocol":"UDP"}]}],"volumes":[{"name":"host","hostPath":{"path":"/example","type":"Directory"}}]}}}},
+ {"kind":"CronJob","metadata":{"name":"cron"},"spec":{"jobTemplate":{"spec":{"template":{"spec":{"hostPID":true}}}}}},
+ {"kind":"Pod","metadata":{"name":"owned","ownerReferences":[{"name":"owner"}]},"spec":{"hostNetwork":true}},
+ {"kind":"Pod","metadata":{"name":"standalone"},"spec":{"hostIPC":true,"containers":[{"name":"app","env":[{"name":"SECRET","value":"not-for-output"}]}]}}
+]}
