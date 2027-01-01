@@ -17,6 +17,7 @@ spec:
       labels:
         app: sonarr
     spec:
+      automountServiceAccountToken: false
       # Pod-level security so ownership/permissions are consistent across mounts
       securityContext:
         runAsUser: 1000

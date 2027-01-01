@@ -13,6 +13,7 @@ spec:
       ttlSecondsAfterFinished: 259200
       template:
         spec:
+          automountServiceAccountToken: false
           restartPolicy: OnFailure
           containers:
             - name: recyclarr

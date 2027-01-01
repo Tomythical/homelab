@@ -15,6 +15,7 @@ spec:
       labels:
         app: pinchflat
     spec:
+      automountServiceAccountToken: false
       containers:
       - env:
         - name: PORT
