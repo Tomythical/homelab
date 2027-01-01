@@ -1,0 +1,55 @@
+rule_files:
+  - disk-rules.generated.yaml
+evaluation_interval: 1m
+tests:
+  - name: sustained writes alert after ten minutes
+    interval: 1m
+    input_series:
+      - series: 'node_disk_write_time_seconds_total{job="node-exporter",device="nvme0n1",instance="node"}'
+        values: "0+240x20"
+      - series: 'node_disk_writes_completed_total{job="node-exporter",device="nvme0n1",instance="node"}'
+        values: "0+1200x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HomelabDiskWriteLatencyHigh
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: HomelabDiskWriteLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              job: node-exporter
+              device: nvme0n1
+              instance: node
+              severity: warning
+            exp_annotations:
+              summary: "Sustained high disk write latency"
+              description: "Writes to nvme0n1 on node have averaged over 100 ms for 10 minutes with more than 10 writes per second. Investigate storage contention."
+  - name: idle and low activity do not alert
+    interval: 1m
+    input_series:
+      - series: 'node_disk_write_time_seconds_total{job="node-exporter",device="nvme0n1",instance="idle"}'
+        values: "0+0x20"
+      - series: 'node_disk_writes_completed_total{job="node-exporter",device="nvme0n1",instance="idle"}'
+        values: "0+0x20"
+      - series: 'node_disk_write_time_seconds_total{job="node-exporter",device="nvme1n1",instance="low"}'
+        values: "0+60x20"
+      - series: 'node_disk_writes_completed_total{job="node-exporter",device="nvme1n1",instance="low"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HomelabDiskWriteLatencyHigh
+        exp_alerts: []
+  - name: brief spike clears before alert
+    interval: 1m
+    input_series:
+      - series: 'node_disk_write_time_seconds_total{job="node-exporter",device="nvme0n1",instance="node"}'
+        values: "0 240 480 720 960 1200 1212 1224 1236 1248 1260 1272 1284 1296 1308 1320 1332 1344 1356 1368 1380"
+      - series: 'node_disk_writes_completed_total{job="node-exporter",device="nvme0n1",instance="node"}'
+        values: "0+1200x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HomelabDiskWriteLatencyHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HomelabDiskWriteLatencyHigh
+        exp_alerts: []
