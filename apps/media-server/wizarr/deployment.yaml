@@ -50,7 +50,7 @@ spec:
               mountPath: /.gunicorn
       containers:
         - name: wizarr
-          image: ghcr.io/wizarrrr/wizarr:v2026.12.2
+          image: ghcr.io/wizarrrr/wizarr:v2027.1.0
           imagePullPolicy: Always
           envFrom:
             - configMapRef:
