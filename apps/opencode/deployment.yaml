@@ -34,6 +34,14 @@ spec:
           env:
             - name: HOME
               value: /workspace
+            - name: PATH
+              value: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/workspace/.local/bin:/workspace/.local/apkroot/usr/bin:/workspace/.local/apkroot/bin"
+            - name: LD_LIBRARY_PATH
+              value: /workspace/.local/apkroot/usr/lib
+            - name: GIT_EXEC_PATH
+              value: /workspace/.local/apkroot/usr/libexec/git-core
+            - name: GIT_TEMPLATE_DIR
+              value: /workspace/.local/apkroot/usr/share/git-core/templates
             - name: OPENCODE_PASSWORD
               valueFrom:
                 secretKeyRef:
