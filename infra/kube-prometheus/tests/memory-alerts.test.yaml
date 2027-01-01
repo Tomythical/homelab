@@ -1,0 +1,64 @@
+rule_files:
+  - memory-alerts.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="node:9100"}'
+        values: '20+0x20'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter",instance="node:9100"}'
+        values: '100+0x20'
+      - series: 'container_oom_events_total{job="kubelet",metrics_path="/metrics/cadvisor",namespace="apps",pod="app",container="app"}'
+        values: '0+0x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HomelabNodeMemoryAvailableLow
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HomelabContainerOOMEvent
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="node:9100"}'
+        values: '14+0x20'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter",instance="node:9100"}'
+        values: '100+0x20'
+      - series: 'container_oom_events_total{job="kubelet",metrics_path="/metrics/cadvisor",namespace="apps",pod="app",container="app"}'
+        values: '0+0x5 1+0x14'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: HomelabNodeMemoryAvailableLow
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: HomelabNodeMemoryAvailableLow
+        exp_alerts:
+          - exp_labels:
+              job: node-exporter
+              instance: "node:9100"
+              severity: warning
+            exp_annotations:
+              summary: "Node available memory is below 15%"
+              description: "Available memory on node:9100 has been below 15% for 15 minutes. Investigate workloads and memory pressure before taking action."
+      - eval_time: 7m
+        alertname: HomelabContainerOOMEvent
+        exp_alerts:
+          - exp_labels:
+              namespace: apps
+              pod: app
+              container: app
+              severity: warning
+            exp_annotations:
+              summary: "Container OOM event detected"
+              description: "An OOM event was observed for apps/app container app. Check termination reasons and workload memory use."
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="node:9100"}'
+        values: '9+0x20'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter",instance="node:9100"}'
+        values: '100+0x20'
+      - series: 'ALERTS{alertname="NodeMemoryHighUtilization",alertstate="firing",job="node-exporter",instance="node:9100"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HomelabNodeMemoryAvailableLow
+        exp_alerts: []
