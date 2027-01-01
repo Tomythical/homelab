@@ -25,6 +25,12 @@ data:
       # Tailnet clients (100.64.0.0/10) count as local, so inet_exposure
       # can stay 0. local_ranges replaces the defaults, hence the rest.
       set_ini local_ranges "100.64.0.0/10, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+      # Match the seed setting without changing similarly named keys elsewhere.
+      if sed -n '/^\[misc\]/,/^\[/p' "$ini" | grep -q '^[[:space:]]*direct_unpack[[:space:]]*='; then
+        sed -i '/^\[misc\]/,/^\[/s/^[[:space:]]*direct_unpack[[:space:]]*=.*/direct_unpack = 0/' "$ini"
+      else
+        sed -i '/^\[misc\]/a direct_unpack = 0' "$ini"
+      fi
       echo "### Patched X-Forwarded-For / host whitelist settings ###"
     fi
   sabnzbd.ini: |
