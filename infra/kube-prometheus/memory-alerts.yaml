@@ -1,0 +1,30 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-memory-alerts
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: homelab-memory
+      rules:
+        - alert: HomelabNodeMemoryAvailableLow
+          expr: |
+            (node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"} < 0.15)
+            unless on (job, instance) ALERTS{alertname="NodeMemoryHighUtilization",alertstate="firing"}
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node available memory is below 15%"
+            description: "Available memory on {{ $labels.instance }} has been below 15% for 15 minutes. Investigate workloads and memory pressure before taking action."
+        - alert: HomelabContainerOOMEvent
+          expr: |
+            sum by (namespace, pod, container) (
+              increase(container_oom_events_total{job="kubelet",metrics_path="/metrics/cadvisor",container!="",container!="POD"}[10m])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Container OOM event detected"
+            description: "An OOM event was observed for {{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }}. Check termination reasons and workload memory use."

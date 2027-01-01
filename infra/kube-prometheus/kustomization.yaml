@@ -6,3 +6,4 @@ resources:
   - ingress.yaml
   - external-secret.yaml
   - disk-alerts.yaml
+  - memory-alerts.yaml
