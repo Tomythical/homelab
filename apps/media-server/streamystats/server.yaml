@@ -19,7 +19,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: job-server
-          image: ghcr.io/fredrikburmester/streamystats-job-server:v2.23.10
+          image: ghcr.io/fredrikburmester/streamystats-job-server:v2.24.0
           env:
             - name: CRON_ACTIVITY_SYNC
               value: '*/1 * * * *'
