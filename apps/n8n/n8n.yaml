@@ -11,6 +11,28 @@ spec:
         kind: HelmRepository
         name: n8n-charts
         namespace: flux-system
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: n8n
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: n8n
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: n8n-main
+                        startupProbe:
+                          httpGet:
+                            path: /healthz
+                            port: http
+                          failureThreshold: 30
+                          periodSeconds: 10
   values:
     image:
       tag: "2.49.5"
