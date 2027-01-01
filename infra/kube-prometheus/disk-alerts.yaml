@@ -29,6 +29,21 @@ spec:
           annotations:
             summary: "System disk has less than 500 GB available"
             description: "{{ $labels.instance }} has {{ $value | humanize1024 }}B available on /var. Pause downloads and reclaim space before the node reaches its roughly 300 GB eviction threshold."
+        - alert: HomelabDiskWriteLatencyHigh
+          expr: |
+            (
+              rate(node_disk_write_time_seconds_total{job="node-exporter",device=~"nvme.+|sd.+|vd.+|xvd.+"}[5m])
+              / rate(node_disk_writes_completed_total{job="node-exporter",device=~"nvme.+|sd.+|vd.+|xvd.+"}[5m])
+              > 0.1
+            )
+            and
+            (rate(node_disk_writes_completed_total{job="node-exporter",device=~"nvme.+|sd.+|vd.+|xvd.+"}[5m]) > 10)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Sustained high disk write latency"
+            description: "Writes to {{ $labels.device }} on {{ $labels.instance }} have averaged over 100 ms for 10 minutes with more than 10 writes per second. Investigate storage contention."
         - alert: KubeNodeDiskPressure
           expr: kube_node_status_condition{condition="DiskPressure",status="true"} == 1
           for: 2m
