@@ -78,34 +78,6 @@ rules suppress the matching warning while its critical alert is firing.
 These thresholds intentionally warn before the node's approximately 300 GB
 free-space eviction threshold. They do not stop downloads or reclaim space.
 
-## Memory Alerts
-
-`HomelabNodeMemoryAvailableLow` warns when available memory stays below 15%
-for 15 minutes, earlier than the chart's 90% memory-utilization alert.
-It resolves while that chart alert is firing for the same node, avoiding two
-simultaneous memory warnings; it can fire again after the chart alert resolves.
-`HomelabContainerOOMEvent` warns on a cAdvisor container OOM counter increase
-over 10 minutes. Both follow the existing Handler route. An OOM event is not
-necessarily proof of a killed process; check the pod's termination reason.
-Short-lived containers or missing scrapes can hide events, and node-level OOMs
-outside a monitored container are not covered by this alert.
-
-In the Stage 2E read-only assessment, the 7- and 30-day minimum available memory
-was 1.666 GiB of 15.381 GiB; recorded MemoryPressure and node OOM kills were
-zero. These historical observations and sampled working sets do not guarantee
-future headroom. On an alert, check current available memory, pod restarts and
-working sets, and investigate recent workload changes. Avoid restarting critical
-services without understanding the impact. Requests affect scheduling, not a
-memory reservation or cap; missing requests understate scheduled demand.
-Review measured peaks and node allocatable capacity before changing requests or
-limits. No requests or limits are changed by these alerts.
-
-To test with `yq` and `promtool`, from the repository root, create a temporary
-directory, extract `.spec` from `infra/kube-prometheus/memory-alerts.yaml` to
-`memory-alerts.rules.yaml` there, copy
-`infra/kube-prometheus/tests/memory-alerts.test.yaml` alongside it, and run
-`promtool test rules <temporary-directory>/memory-alerts.test.yaml`.
-
 ## Verification
 
 After Flux deploys the changes:
