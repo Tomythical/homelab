@@ -16,6 +16,8 @@ spec:
       app: sabnzbd
   template:
     metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: "2027-01-01T09:28:03Z"
       labels:
         app: sabnzbd
     spec:
