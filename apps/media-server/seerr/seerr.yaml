@@ -11,8 +11,10 @@ spec:
   values:
     fullnameOverride: seerr
     image:
-      repository: ghcr.io/seerr-team/seerr
+      repository: seerr-team/seerr
       tag: v3.5.2
+    serviceAccount:
+      automount: false
     config:
       persistence:
         annotations:
