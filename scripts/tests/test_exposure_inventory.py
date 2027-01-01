@@ -36,6 +36,29 @@ class InventoryTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--context", result.stderr)
 
+    def test_generated_jobs_normalize_and_keep_divergent_exposures(self):
+        def job(name, host_network=True, owner=True):
+            metadata = {"name": name, "namespace": "jobs"}
+            if owner:
+                metadata["ownerReferences"] = [{"kind": "CronJob", "name": "backup", "controller": True}]
+            return {"kind": "Job", "metadata": metadata,
+                    "spec": {"template": {"spec": {"hostNetwork": host_network, "hostPID": True}}}}
+
+        first = job("backup-100")
+        second = job("backup-200")
+        standalone = job("manual", owner=False)
+        first_snapshot = module.inventory([{"items": [first, standalone]}])
+        second_snapshot = module.inventory([{"items": [second, standalone]}])
+        self.assertEqual(first_snapshot, second_snapshot)
+        self.assertEqual(first_snapshot, module.inventory([{"items": [second, first, standalone]}]))
+        changed = job("backup-300", host_network=False)
+        observations = module.inventory([{"items": [changed, second, standalone]}])["workloads"]
+        self.assertEqual(len(observations), 3)
+        generated = [w for w in observations if w.get("cronJob") == "backup"]
+        self.assertEqual({w["hostNetwork"] for w in generated}, {True, False})
+        self.assertIn("manual", {w["name"] for w in observations})
+        self.assertEqual(observations, module.inventory([{"items": [standalone, second, changed]}])["workloads"])
+
     def test_failure_emits_no_partial_inventory(self):
         with patch.object(sys, "argv", [str(SCRIPT), "--context", "test"]), \
              patch.object(module.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "kubectl", stderr="denied")), \

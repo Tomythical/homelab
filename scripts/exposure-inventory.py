@@ -15,6 +15,12 @@ def inventory(documents):
             kind = item["kind"]
             metadata = item["metadata"]
             identity = {"namespace": metadata.get("namespace", "default"), "kind": kind, "name": metadata["name"]}
+            if kind == "Job":
+                for owner in metadata.get("ownerReferences", []):
+                    if owner.get("kind") == "CronJob" and owner.get("controller") is True and owner.get("name"):
+                        identity["name"] = owner["name"]
+                        identity["cronJob"] = owner["name"]
+                        break
             spec = item.get("spec", {})
             if kind == "Service":
                 if spec.get("type") not in ("NodePort", "LoadBalancer") and not spec.get("externalIPs"):
@@ -49,7 +55,11 @@ def inventory(documents):
                 workloads.append({**identity, **flags, "hostPorts": sorted(hostports, key=lambda p: json.dumps(p, sort_keys=True)),
                                   "hostPaths": sorted(paths, key=lambda p: json.dumps(p, sort_keys=True))})
     key = lambda x: (x["namespace"], x["kind"], x["name"])
-    return {"services": sorted(services, key=key), "workloads": sorted(workloads, key=key)}
+    # Generated Jobs with the same CronJob and exposure are one observation;
+    # retain distinct observations when their exposure differs.
+    unique_workloads = {json.dumps(w, sort_keys=True): w for w in workloads}
+    return {"services": sorted(services, key=key),
+            "workloads": sorted(unique_workloads.values(), key=lambda w: (*key(w), json.dumps(w, sort_keys=True)))}
 
 
 def main():
