@@ -8,7 +8,6 @@ resources:
   - ../../infra/kube-prometheus/
   # - ../../infra/kagent/
   - ../../infra/metrics-server/
-  - ../../infra/kube-network-policies/
   - ../../infra/intel-gpu-plugin/
   # - ../../infra/pomerium/
   # - ../../infra/authentik/
