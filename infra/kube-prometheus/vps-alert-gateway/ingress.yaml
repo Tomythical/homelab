@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vps-alert-gateway
+  annotations:
+    tailscale.com/tags: "tag:vps-alerts"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: vps-alert-gateway
+      port:
+        number: 8080
+  tls:
+    - hosts:
+        - vps-alerts
