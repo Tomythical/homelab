@@ -7,3 +7,4 @@ resources:
   - external-secret.yaml
   - disk-alerts.yaml
   - memory-alerts.yaml
+  - vps-alert-gateway

@@ -1,0 +1,100 @@
+---
+- name: Install opt-in VPS Handler security notifications
+  hosts: jellyfin_proxies
+  become: true
+  gather_facts: false
+  vars:
+    ansible_connection: ssh
+    ansible_ssh_args: "-F /dev/null -o HostName=100.115.251.76 -o ControlPath=none -i ~/.ssh/ovh-vps-ed25519"
+    ansible_ssh_executable: /usr/bin/ssh
+    ansible_host_key_checking: true
+    ansible_ssh_host_key_checking: true
+    vps_handler_token: "{{ lookup('ansible.builtin.pipe', 'doppler secrets get VPS_ALERT_GATEWAY_TOKEN --project talos-homelab --config prd --plain') }}"
+  pre_tasks:
+    - name: Require private SSH and verified host key alias
+      ansible.builtin.assert:
+        that:
+          - ansible_host | default('') == '100.115.251.76'
+          - ansible_connection == 'ssh'
+          - ansible_user == 'debian'
+          - ansible_ssh_executable == '/usr/bin/ssh'
+          - ansible_host_key_checking | bool and ansible_ssh_host_key_checking | bool
+          - ansible_ssh_args == '-F /dev/null -o HostName=100.115.251.76 -o ControlPath=none -i ~/.ssh/ovh-vps-ed25519'
+          - not (ansible_ssh_extra_args | default(''))
+          - not (ansible_sftp_extra_args | default(''))
+          - not (ansible_scp_extra_args | default(''))
+          - ansible_ssh_common_args | default('') == '-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o HostKeyAlias=51.195.150.32'
+      become: false
+    - name: Gather host facts
+      ansible.builtin.setup:
+    - name: Require opt-in and expected Debian host
+      ansible.builtin.assert:
+        that:
+          - vps_handler_notifications_opt_in | default(false) | bool
+          - ansible_facts.hostname == expected_hostname
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+    - name: Require a valid dedicated gateway credential
+      ansible.builtin.assert:
+        that:
+          - vps_handler_token is match('^[0-9a-f]{64}$')
+      no_log: true
+  tasks:
+    - name: Create private notification state directory
+      ansible.builtin.file:
+        path: /var/lib/vps-handler
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+    - name: Install private gateway credential
+      ansible.builtin.copy:
+        content: "{{ vps_handler_token }}"
+        dest: /var/lib/vps-handler/gateway-token
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+    - name: Create executable directory
+      ansible.builtin.file:
+        path: /usr/local/libexec
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+    - name: Install monitor executable
+      ansible.builtin.copy:
+        src: vps-handler/notify.py
+        dest: /usr/local/libexec/vps-handler-notify
+        owner: root
+        group: root
+        mode: "0700"
+    - name: Install systemd units
+      ansible.builtin.copy:
+        src: "vps-handler/{{ item }}"
+        dest: "/etc/systemd/system/vps-handler-{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - notify.service
+        - notify.timer
+    - name: Test authenticated gateway delivery before enabling the timer
+      ansible.builtin.command:
+        argv:
+          - systemd-run
+          - --wait
+          - --pipe
+          - --collect
+          - --property=LoadCredential=VPS_ALERT_GATEWAY_TOKEN:/var/lib/vps-handler/gateway-token
+          - /usr/local/libexec/vps-handler-notify
+          - --test
+      changed_when: false
+      no_log: true
+    - name: Reload systemd and enable timer
+      when: not ansible_check_mode
+      ansible.builtin.systemd_service:
+        name: vps-handler-notify.timer
+        daemon_reload: true
+        enabled: true
+        state: started
