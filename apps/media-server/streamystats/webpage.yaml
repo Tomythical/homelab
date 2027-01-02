@@ -19,7 +19,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: nextjs
-          image: ghcr.io/fredrikburmester/streamystats-nextjs:v2.24.0
+          image: ghcr.io/fredrikburmester/streamystats-nextjs:v2.24.1
           env:
             - name: NODE_ENV
               value: production
